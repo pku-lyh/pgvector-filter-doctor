@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pgvector-filter-doctor</title><style>
+:root {
+  --bg: #F8FAFC; --paper: #FFFFFF; --well: #F1F5F9;
+  --line: #CBD5E1; --light-line: rgba(15,23,42,.08);
+  --ink: #0F172A; --body: #334155; --secondary: #475569;
+  --blue: #2563EB; --blue-tint: #EFF6FF; --blue-text: #1E40AF;
+  --amber: #D97706; --amber-tint: #FEF3C7; --amber-text: #92400E;
+  --red: #E11D48; --red-tint: #FFE4E6; --red-text: #9F1239;
+  --mono: "SF Mono", Menlo, Consolas, monospace;
+  font-family: "PingFang SC", "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); }
+main { max-width: 1200px; margin: auto; padding: 36px 32px 24px; }
+header { border-top: 4px solid var(--ink); border-bottom: 1px solid var(--line); padding: 22px 0 20px; }
+.kicker, .meta, .metric, .badge { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.kicker { color: var(--blue-text); font-size: 12px; letter-spacing: .11em; }
+h1 { margin: 6px 0 10px; font-size: clamp(30px, 4vw, 54px); line-height: 1.15; letter-spacing: -.035em; }
+h2 { margin: 0; font-size: clamp(19px, 2.5vw, 27px); letter-spacing: -.02em; }
+p { margin: 0; line-height: 1.55; color: var(--body); }
+.meta { display: flex; gap: 7px 20px; flex-wrap: wrap; margin-top: 18px; font-size: 12px; color: var(--body); }
+.meta strong { color: var(--blue-text); }
+article { margin-top: 14px; padding: 16px 18px 12px; border: 1px solid var(--light-line); border-radius: 10px; background: var(--paper); }
+article header { border: 0; padding: 0 0 11px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; }
+.badge { padding: 4px 7px; border-radius: 4px; font-size: 11px; overflow-wrap: anywhere; }
+.b01 { background: var(--amber-tint); color: var(--amber-text); }
+.b02 { background: var(--blue-tint); color: var(--blue-text); }
+.b03, .failed { background: var(--red-tint); color: var(--red-text); }
+.columns { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 1.6fr); gap: 22px; align-items: start; margin-top: 12px; }
+.chart { margin: 0; padding: 10px 12px; background: var(--well); border-radius: 8px; }
+.chart figcaption { font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+.bar { display: grid; grid-template-columns: 90px 1fr 44px; gap: 6px; align-items: center; margin: 6px 0; font-size: 11px; }
+.track { height: 8px; background: var(--line); border-radius: 2px; }
+.track span { display: block; height: 100%; background: var(--blue); border-radius: 2px; }
+.track .before { background: var(--red); }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: 5px 7px; border-bottom: 1px solid var(--light-line); }
+th { color: var(--secondary); font-weight: 600; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+details { margin-top: 8px; font-size: 12px; }
+details details { margin-left: 12px; }
+summary { cursor: pointer; color: var(--blue-text); padding: 2px 0; }
+pre { background: var(--well); padding: 12px; overflow: auto; font-family: var(--mono); line-height: 1.5; }
+footer { margin-top: 14px; font-size: 12px; }
+@media (max-width: 750px) {
+  main { padding: 20px 14px; }
+  .columns { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+</style></head>
+<body><main><header>
+<div class="kicker">PGVECTOR FILTER DOCTOR / LOCAL DIAGNOSTICS</div>
+<h1>同样是召回异常，原因有三种</h1>
+<p>先数符合谓词的记录，再用精确检索核对索引，最后比较业务谓词。</p>
+<div class="meta"><strong>3/3 组实测命中</strong>
+<span>PostgreSQL 17.12 / pgvector 0.8.0</span><span>50,000 × 128 维</span><span>seed 20261202</span><span>全表 NULL 40%</span></div>
+</header>
+
+<article>
+  <header><h2>候选集只有 4 条，索引无法补齐 Top-10</h2><span class="badge b01">CANDIDATE_INSUFFICIENT</span></header>
+  <p>原谓词只允许 4 条，精确基线也补不齐 10 条。</p>
+  <div class="columns"><figure class="chart"><figcaption>返回条数 · 共用 0–10 尺度</figcaption><div class="bar"><span>原始 ANN</span><div class="track" aria-hidden="true"><span class="before" style="width:40.00000%"></span></div><span class="metric">4</span></div><div class="bar"><span>原 SQL 精确</span><div class="track" aria-hidden="true"><span class="" style="width:40.00000%"></span></div><span class="metric">4</span></div><div class="bar"><span>目标 K</span><div class="track" aria-hidden="true"><span class="" style="width:100.00000%"></span></div><span class="metric">10</span></div></figure>
+    <div class="table"><table>
+      <thead><tr><th>探针</th><th>返回</th><th>观测扫行</th><th>执行 ms</th><th>共享命中块</th><th>共享读块</th></tr></thead>
+      <tbody><tr><td>原始 ANN</td><td>4</td><td>40</td><td>0.185</td><td>239</td><td>0</td></tr><tr><td>原 SQL 精确</td><td>4</td><td>50,000</td><td>4.769</td><td>3,904</td><td>0</td></tr></tbody>
+    </table></div>
+  </div>
+  <details><summary>重放 SQL 与原始 EXPLAIN</summary><details><summary>原始 ANN · Limit → Index Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;off&#x27;;
+SET LOCAL enable_indexscan = &#x27;on&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;on&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;on&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_rare&#x27;
+ORDER BY distance
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 262.18,
+    &quot;Total Cost&quot;: 36920.02,
+    &quot;Plan Rows&quot;: 3,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 0.13,
+    &quot;Actual Total Time&quot;: 0.154,
+    &quot;Actual Rows&quot;: 4,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 239,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Forward&quot;,
+        &quot;Index Name&quot;: &quot;documents_embedding_hnsw&quot;,
+        &quot;Relation Name&quot;: &quot;documents&quot;,
+        &quot;Alias&quot;: &quot;documents&quot;,
+        &quot;Startup Cost&quot;: 262.18,
+        &quot;Total Cost&quot;: 36920.02,
+        &quot;Plan Rows&quot;: 3,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 0.13,
+        &quot;Actual Total Time&quot;: 0.153,
+        &quot;Actual Rows&quot;: 4,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Order By&quot;: &quot;(embedding &lt;=&gt; &#x27;[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector)&quot;,
+        &quot;Filter&quot;: &quot;(tenant_id = &#x27;tenant_rare&#x27;::text)&quot;,
+        &quot;Rows Removed by Filter&quot;: 36,
+        &quot;Shared Hit Blocks&quot;: 239,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 52,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.083,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.185
+}</pre></details><details><summary>原 SQL 精确 · Limit → Sort → Seq Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;on&#x27;;
+SET LOCAL enable_indexscan = &#x27;off&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;off&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;off&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_rare&#x27;
+ORDER BY distance, id
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 4529.04,
+    &quot;Total Cost&quot;: 4529.05,
+    &quot;Plan Rows&quot;: 3,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 4.762,
+    &quot;Actual Total Time&quot;: 4.763,
+    &quot;Actual Rows&quot;: 4,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 3904,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Sort&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Startup Cost&quot;: 4529.04,
+        &quot;Total Cost&quot;: 4529.05,
+        &quot;Plan Rows&quot;: 3,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 4.762,
+        &quot;Actual Total Time&quot;: 4.762,
+        &quot;Actual Rows&quot;: 4,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Sort Key&quot;: [
+          &quot;((embedding &lt;=&gt; &#x27;[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector))&quot;,
+          &quot;id&quot;
+        ],
+        &quot;Sort Method&quot;: &quot;quicksort&quot;,
+        &quot;Sort Space Used&quot;: 25,
+        &quot;Sort Space Type&quot;: &quot;Memory&quot;,
+        &quot;Shared Hit Blocks&quot;: 3904,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0,
+        &quot;Plans&quot;: [
+          {
+            &quot;Node Type&quot;: &quot;Seq Scan&quot;,
+            &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+            &quot;Parallel Aware&quot;: false,
+            &quot;Async Capable&quot;: false,
+            &quot;Relation Name&quot;: &quot;documents&quot;,
+            &quot;Alias&quot;: &quot;documents&quot;,
+            &quot;Startup Cost&quot;: 0.0,
+            &quot;Total Cost&quot;: 4529.02,
+            &quot;Plan Rows&quot;: 3,
+            &quot;Plan Width&quot;: 18,
+            &quot;Actual Startup Time&quot;: 2.009,
+            &quot;Actual Total Time&quot;: 4.755,
+            &quot;Actual Rows&quot;: 4,
+            &quot;Actual Loops&quot;: 1,
+            &quot;Filter&quot;: &quot;(tenant_id = &#x27;tenant_rare&#x27;::text)&quot;,
+            &quot;Rows Removed by Filter&quot;: 49996,
+            &quot;Shared Hit Blocks&quot;: 3904,
+            &quot;Shared Read Blocks&quot;: 0,
+            &quot;Shared Dirtied Blocks&quot;: 0,
+            &quot;Shared Written Blocks&quot;: 0,
+            &quot;Local Hit Blocks&quot;: 0,
+            &quot;Local Read Blocks&quot;: 0,
+            &quot;Local Dirtied Blocks&quot;: 0,
+            &quot;Local Written Blocks&quot;: 0,
+            &quot;Temp Read Blocks&quot;: 0,
+            &quot;Temp Written Blocks&quot;: 0
+          }
+        ]
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 6,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.015,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 4.769
+}</pre></details></details>
+</article>
+<article>
+  <header><h2>全局近邻挤占搜索预算，迭代扫描补齐 Top-10</h2><span class="badge b02">ANN_BUDGET_EXHAUSTED</span></header>
+  <p>500 条满足过滤，但 1,200 条其他租户记录排在最近的候选之前。严格迭代扫描将返回数从 0 提到 10。</p>
+  <div class="columns"><figure class="chart"><figcaption>返回条数 · 共用 0–10 尺度</figcaption><div class="bar"><span>原始 ANN</span><div class="track" aria-hidden="true"><span class="before" style="width:0.00000%"></span></div><span class="metric">0</span></div><div class="bar"><span>迭代 ANN</span><div class="track" aria-hidden="true"><span class="" style="width:100.00000%"></span></div><span class="metric">10</span></div><div class="bar"><span>原 SQL 精确</span><div class="track" aria-hidden="true"><span class="" style="width:100.00000%"></span></div><span class="metric">10</span></div></figure>
+    <div class="table"><table>
+      <thead><tr><th>探针</th><th>返回</th><th>观测扫行</th><th>执行 ms</th><th>共享命中块</th><th>共享读块</th></tr></thead>
+      <tbody><tr><td>原始 ANN</td><td>0</td><td>40</td><td>0.106</td><td>210</td><td>0</td></tr><tr><td>原 SQL 精确</td><td>10</td><td>50,000</td><td>3.566</td><td>3,904</td><td>0</td></tr><tr><td>迭代 ANN</td><td>10</td><td>1,210</td><td>1.847</td><td>3,773</td><td>0</td></tr></tbody>
+    </table></div>
+  </div>
+  <details><summary>重放 SQL 与原始 EXPLAIN</summary><details><summary>原始 ANN · Limit → Index Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;off&#x27;;
+SET LOCAL enable_indexscan = &#x27;on&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;on&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;on&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_niche&#x27;
+ORDER BY distance
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 262.18,
+    &quot;Total Cost&quot;: 1104.93,
+    &quot;Plan Rows&quot;: 10,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 0.101,
+    &quot;Actual Total Time&quot;: 0.101,
+    &quot;Actual Rows&quot;: 0,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 210,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Forward&quot;,
+        &quot;Index Name&quot;: &quot;documents_embedding_hnsw&quot;,
+        &quot;Relation Name&quot;: &quot;documents&quot;,
+        &quot;Alias&quot;: &quot;documents&quot;,
+        &quot;Startup Cost&quot;: 262.18,
+        &quot;Total Cost&quot;: 36922.18,
+        &quot;Plan Rows&quot;: 435,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 0.101,
+        &quot;Actual Total Time&quot;: 0.101,
+        &quot;Actual Rows&quot;: 0,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Order By&quot;: &quot;(embedding &lt;=&gt; &#x27;[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector)&quot;,
+        &quot;Filter&quot;: &quot;(tenant_id = &#x27;tenant_niche&#x27;::text)&quot;,
+        &quot;Rows Removed by Filter&quot;: 40,
+        &quot;Shared Hit Blocks&quot;: 210,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 1,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.03,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.106
+}</pre></details><details><summary>原 SQL 精确 · Limit → Sort → Seq Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;on&#x27;;
+SET LOCAL enable_indexscan = &#x27;off&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;off&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;off&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_niche&#x27;
+ORDER BY distance, id
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 4540.58,
+    &quot;Total Cost&quot;: 4540.6,
+    &quot;Plan Rows&quot;: 10,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 3.561,
+    &quot;Actual Total Time&quot;: 3.562,
+    &quot;Actual Rows&quot;: 10,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 3904,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Sort&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Startup Cost&quot;: 4540.58,
+        &quot;Total Cost&quot;: 4541.66,
+        &quot;Plan Rows&quot;: 435,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 3.561,
+        &quot;Actual Total Time&quot;: 3.561,
+        &quot;Actual Rows&quot;: 10,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Sort Key&quot;: [
+          &quot;((embedding &lt;=&gt; &#x27;[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector))&quot;,
+          &quot;id&quot;
+        ],
+        &quot;Sort Method&quot;: &quot;top-N heapsort&quot;,
+        &quot;Sort Space Used&quot;: 26,
+        &quot;Sort Space Type&quot;: &quot;Memory&quot;,
+        &quot;Shared Hit Blocks&quot;: 3904,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0,
+        &quot;Plans&quot;: [
+          {
+            &quot;Node Type&quot;: &quot;Seq Scan&quot;,
+            &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+            &quot;Parallel Aware&quot;: false,
+            &quot;Async Capable&quot;: false,
+            &quot;Relation Name&quot;: &quot;documents&quot;,
+            &quot;Alias&quot;: &quot;documents&quot;,
+            &quot;Startup Cost&quot;: 0.0,
+            &quot;Total Cost&quot;: 4531.18,
+            &quot;Plan Rows&quot;: 435,
+            &quot;Plan Width&quot;: 18,
+            &quot;Actual Startup Time&quot;: 0.004,
+            &quot;Actual Total Time&quot;: 3.535,
+            &quot;Actual Rows&quot;: 500,
+            &quot;Actual Loops&quot;: 1,
+            &quot;Filter&quot;: &quot;(tenant_id = &#x27;tenant_niche&#x27;::text)&quot;,
+            &quot;Rows Removed by Filter&quot;: 49500,
+            &quot;Shared Hit Blocks&quot;: 3904,
+            &quot;Shared Read Blocks&quot;: 0,
+            &quot;Shared Dirtied Blocks&quot;: 0,
+            &quot;Shared Written Blocks&quot;: 0,
+            &quot;Local Hit Blocks&quot;: 0,
+            &quot;Local Read Blocks&quot;: 0,
+            &quot;Local Dirtied Blocks&quot;: 0,
+            &quot;Local Written Blocks&quot;: 0,
+            &quot;Temp Read Blocks&quot;: 0,
+            &quot;Temp Written Blocks&quot;: 0
+          }
+        ]
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 1,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.011,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 3.566
+}</pre></details><details><summary>迭代 ANN · Limit → Index Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;off&#x27;;
+SET LOCAL enable_indexscan = &#x27;on&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;on&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;on&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;strict_order&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_niche&#x27;
+ORDER BY distance
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 262.18,
+    &quot;Total Cost&quot;: 1104.93,
+    &quot;Plan Rows&quot;: 10,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 1.831,
+    &quot;Actual Total Time&quot;: 1.838,
+    &quot;Actual Rows&quot;: 10,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 3773,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Forward&quot;,
+        &quot;Index Name&quot;: &quot;documents_embedding_hnsw&quot;,
+        &quot;Relation Name&quot;: &quot;documents&quot;,
+        &quot;Alias&quot;: &quot;documents&quot;,
+        &quot;Startup Cost&quot;: 262.18,
+        &quot;Total Cost&quot;: 36922.18,
+        &quot;Plan Rows&quot;: 435,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 1.83,
+        &quot;Actual Total Time&quot;: 1.837,
+        &quot;Actual Rows&quot;: 10,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Order By&quot;: &quot;(embedding &lt;=&gt; &#x27;[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector)&quot;,
+        &quot;Filter&quot;: &quot;(tenant_id = &#x27;tenant_niche&#x27;::text)&quot;,
+        &quot;Rows Removed by Filter&quot;: 1200,
+        &quot;Shared Hit Blocks&quot;: 3773,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 1,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.043,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 1.847
+}</pre></details></details>
+</article>
+<article>
+  <header><h2>原 SQL 召回率 100%，仍漏掉 8 个业务近邻</h2><span class="badge b03">FILTER_SEMANTICS_MISMATCH</span></header>
+  <p>原 SQL Recall@10 为 100%，业务基线召回率为 20%。漏掉的 8 条中有 8 条同时为 NULL 且缺少 status。仅改谓词后，ANN 业务召回率为 80%。Top-1 余弦距离从 0.1900 变为 0.0100。</p>
+  <div class="columns"><figure class="chart"><figcaption>Top-1 余弦距离 · 共用 0–0.20 尺度</figcaption><div class="bar"><span>原始 ANN</span><div class="track" aria-hidden="true"><span class="before" style="width:95.00000%"></span></div><span class="metric">0.19</span></div><div class="bar"><span>业务精确</span><div class="track" aria-hidden="true"><span class="" style="width:5.00000%"></span></div><span class="metric">0.01</span></div></figure>
+    <div class="table"><table>
+      <thead><tr><th>探针</th><th>返回</th><th>观测扫行</th><th>执行 ms</th><th>共享命中块</th><th>共享读块</th></tr></thead>
+      <tbody><tr><td>原始 ANN</td><td>10</td><td>31</td><td>0.094</td><td>215</td><td>0</td></tr><tr><td>原 SQL 精确</td><td>10</td><td>50,000</td><td>4.512</td><td>3,904</td><td>0</td></tr><tr><td>业务精确</td><td>10</td><td>50,000</td><td>5.058</td><td>3,904</td><td>0</td></tr><tr><td>修正 ANN</td><td>10</td><td>25</td><td>0.123</td><td>209</td><td>0</td></tr></tbody>
+    </table></div>
+  </div>
+  <details><summary>重放 SQL 与原始 EXPLAIN</summary><details><summary>原始 ANN · Limit → Index Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;off&#x27;;
+SET LOCAL enable_indexscan = &#x27;on&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;on&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;on&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_semantic&#x27; AND is_archived != true
+ORDER BY distance
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 262.18,
+    &quot;Total Cost&quot;: 12087.33,
+    &quot;Plan Rows&quot;: 10,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 0.085,
+    &quot;Actual Total Time&quot;: 0.09,
+    &quot;Actual Rows&quot;: 10,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 215,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Forward&quot;,
+        &quot;Index Name&quot;: &quot;documents_embedding_hnsw&quot;,
+        &quot;Relation Name&quot;: &quot;documents&quot;,
+        &quot;Alias&quot;: &quot;documents&quot;,
+        &quot;Startup Cost&quot;: 262.18,
+        &quot;Total Cost&quot;: 36920.16,
+        &quot;Plan Rows&quot;: 31,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 0.085,
+        &quot;Actual Total Time&quot;: 0.09,
+        &quot;Actual Rows&quot;: 10,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Order By&quot;: &quot;(embedding &lt;=&gt; &#x27;[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector)&quot;,
+        &quot;Filter&quot;: &quot;((NOT is_archived) AND (tenant_id = &#x27;tenant_semantic&#x27;::text))&quot;,
+        &quot;Rows Removed by Filter&quot;: 21,
+        &quot;Shared Hit Blocks&quot;: 215,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 1,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.017,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.094
+}</pre></details><details><summary>原 SQL 精确 · Limit → Sort → Seq Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;on&#x27;;
+SET LOCAL enable_indexscan = &#x27;off&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;off&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;off&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_semantic&#x27; AND is_archived != true
+ORDER BY distance, id
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 4529.82,
+    &quot;Total Cost&quot;: 4529.85,
+    &quot;Plan Rows&quot;: 10,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 4.506,
+    &quot;Actual Total Time&quot;: 4.507,
+    &quot;Actual Rows&quot;: 10,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 3904,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Sort&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Startup Cost&quot;: 4529.82,
+        &quot;Total Cost&quot;: 4529.9,
+        &quot;Plan Rows&quot;: 31,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 4.506,
+        &quot;Actual Total Time&quot;: 4.507,
+        &quot;Actual Rows&quot;: 10,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Sort Key&quot;: [
+          &quot;((embedding &lt;=&gt; &#x27;[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector))&quot;,
+          &quot;id&quot;
+        ],
+        &quot;Sort Method&quot;: &quot;top-N heapsort&quot;,
+        &quot;Sort Space Used&quot;: 26,
+        &quot;Sort Space Type&quot;: &quot;Memory&quot;,
+        &quot;Shared Hit Blocks&quot;: 3904,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0,
+        &quot;Plans&quot;: [
+          {
+            &quot;Node Type&quot;: &quot;Seq Scan&quot;,
+            &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+            &quot;Parallel Aware&quot;: false,
+            &quot;Async Capable&quot;: false,
+            &quot;Relation Name&quot;: &quot;documents&quot;,
+            &quot;Alias&quot;: &quot;documents&quot;,
+            &quot;Startup Cost&quot;: 0.0,
+            &quot;Total Cost&quot;: 4529.15,
+            &quot;Plan Rows&quot;: 31,
+            &quot;Plan Width&quot;: 18,
+            &quot;Actual Startup Time&quot;: 0.32,
+            &quot;Actual Total Time&quot;: 4.501,
+            &quot;Actual Rows&quot;: 32,
+            &quot;Actual Loops&quot;: 1,
+            &quot;Filter&quot;: &quot;((NOT is_archived) AND (tenant_id = &#x27;tenant_semantic&#x27;::text))&quot;,
+            &quot;Rows Removed by Filter&quot;: 49968,
+            &quot;Shared Hit Blocks&quot;: 3904,
+            &quot;Shared Read Blocks&quot;: 0,
+            &quot;Shared Dirtied Blocks&quot;: 0,
+            &quot;Shared Written Blocks&quot;: 0,
+            &quot;Local Hit Blocks&quot;: 0,
+            &quot;Local Read Blocks&quot;: 0,
+            &quot;Local Dirtied Blocks&quot;: 0,
+            &quot;Local Written Blocks&quot;: 0,
+            &quot;Temp Read Blocks&quot;: 0,
+            &quot;Temp Written Blocks&quot;: 0
+          }
+        ]
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 1,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.013,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 4.512
+}</pre></details><details><summary>业务精确 · Limit → Sort → Seq Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;on&#x27;;
+SET LOCAL enable_indexscan = &#x27;off&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;off&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;off&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_semantic&#x27; AND is_archived IS DISTINCT FROM true
+ORDER BY distance, id
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 4654.82,
+    &quot;Total Cost&quot;: 4654.85,
+    &quot;Plan Rows&quot;: 10,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 5.051,
+    &quot;Actual Total Time&quot;: 5.052,
+    &quot;Actual Rows&quot;: 10,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 3904,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Sort&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Startup Cost&quot;: 4654.82,
+        &quot;Total Cost&quot;: 4654.9,
+        &quot;Plan Rows&quot;: 31,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 5.05,
+        &quot;Actual Total Time&quot;: 5.051,
+        &quot;Actual Rows&quot;: 10,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Sort Key&quot;: [
+          &quot;((embedding &lt;=&gt; &#x27;[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector))&quot;,
+          &quot;id&quot;
+        ],
+        &quot;Sort Method&quot;: &quot;top-N heapsort&quot;,
+        &quot;Sort Space Used&quot;: 26,
+        &quot;Sort Space Type&quot;: &quot;Memory&quot;,
+        &quot;Shared Hit Blocks&quot;: 3904,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0,
+        &quot;Plans&quot;: [
+          {
+            &quot;Node Type&quot;: &quot;Seq Scan&quot;,
+            &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+            &quot;Parallel Aware&quot;: false,
+            &quot;Async Capable&quot;: false,
+            &quot;Relation Name&quot;: &quot;documents&quot;,
+            &quot;Alias&quot;: &quot;documents&quot;,
+            &quot;Startup Cost&quot;: 0.0,
+            &quot;Total Cost&quot;: 4654.15,
+            &quot;Plan Rows&quot;: 31,
+            &quot;Plan Width&quot;: 18,
+            &quot;Actual Startup Time&quot;: 0.374,
+            &quot;Actual Total Time&quot;: 5.042,
+            &quot;Actual Rows&quot;: 40,
+            &quot;Actual Loops&quot;: 1,
+            &quot;Filter&quot;: &quot;((is_archived IS DISTINCT FROM true) AND (tenant_id = &#x27;tenant_semantic&#x27;::text))&quot;,
+            &quot;Rows Removed by Filter&quot;: 49960,
+            &quot;Shared Hit Blocks&quot;: 3904,
+            &quot;Shared Read Blocks&quot;: 0,
+            &quot;Shared Dirtied Blocks&quot;: 0,
+            &quot;Shared Written Blocks&quot;: 0,
+            &quot;Local Hit Blocks&quot;: 0,
+            &quot;Local Read Blocks&quot;: 0,
+            &quot;Local Dirtied Blocks&quot;: 0,
+            &quot;Local Written Blocks&quot;: 0,
+            &quot;Temp Read Blocks&quot;: 0,
+            &quot;Temp Written Blocks&quot;: 0
+          }
+        ]
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 1,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.036,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 5.058
+}</pre></details><details><summary>修正 ANN · Limit → Index Scan</summary><pre>BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL enable_seqscan = &#x27;off&#x27;;
+SET LOCAL enable_indexscan = &#x27;on&#x27;;
+SET LOCAL enable_indexonlyscan = &#x27;on&#x27;;
+SET LOCAL enable_bitmapscan = &#x27;on&#x27;;
+SET LOCAL max_parallel_workers_per_gather = &#x27;0&#x27;;
+SET LOCAL hnsw.ef_search = &#x27;40&#x27;;
+SET LOCAL hnsw.iterative_scan = &#x27;off&#x27;;
+SET LOCAL hnsw.max_scan_tuples = &#x27;20000&#x27;;
+EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding &lt;=&gt; &#x27;[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]&#x27;::vector AS distance, is_archived, meta ? &#x27;status&#x27; AS has_status
+FROM documents
+WHERE tenant_id = &#x27;tenant_semantic&#x27; AND is_archived IS DISTINCT FROM true
+ORDER BY distance
+LIMIT 10;
+ROLLBACK;</pre><pre>{
+  &quot;Plan&quot;: {
+    &quot;Node Type&quot;: &quot;Limit&quot;,
+    &quot;Parallel Aware&quot;: false,
+    &quot;Async Capable&quot;: false,
+    &quot;Startup Cost&quot;: 262.18,
+    &quot;Total Cost&quot;: 12127.65,
+    &quot;Plan Rows&quot;: 10,
+    &quot;Plan Width&quot;: 18,
+    &quot;Actual Startup Time&quot;: 0.108,
+    &quot;Actual Total Time&quot;: 0.117,
+    &quot;Actual Rows&quot;: 10,
+    &quot;Actual Loops&quot;: 1,
+    &quot;Shared Hit Blocks&quot;: 209,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0,
+    &quot;Plans&quot;: [
+      {
+        &quot;Node Type&quot;: &quot;Index Scan&quot;,
+        &quot;Parent Relationship&quot;: &quot;Outer&quot;,
+        &quot;Parallel Aware&quot;: false,
+        &quot;Async Capable&quot;: false,
+        &quot;Scan Direction&quot;: &quot;Forward&quot;,
+        &quot;Index Name&quot;: &quot;documents_embedding_hnsw&quot;,
+        &quot;Relation Name&quot;: &quot;documents&quot;,
+        &quot;Alias&quot;: &quot;documents&quot;,
+        &quot;Startup Cost&quot;: 262.18,
+        &quot;Total Cost&quot;: 37045.16,
+        &quot;Plan Rows&quot;: 31,
+        &quot;Plan Width&quot;: 18,
+        &quot;Actual Startup Time&quot;: 0.108,
+        &quot;Actual Total Time&quot;: 0.116,
+        &quot;Actual Rows&quot;: 10,
+        &quot;Actual Loops&quot;: 1,
+        &quot;Order By&quot;: &quot;(embedding &lt;=&gt; &#x27;[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]&#x27;::vector)&quot;,
+        &quot;Filter&quot;: &quot;((is_archived IS DISTINCT FROM true) AND (tenant_id = &#x27;tenant_semantic&#x27;::text))&quot;,
+        &quot;Rows Removed by Filter&quot;: 15,
+        &quot;Shared Hit Blocks&quot;: 209,
+        &quot;Shared Read Blocks&quot;: 0,
+        &quot;Shared Dirtied Blocks&quot;: 0,
+        &quot;Shared Written Blocks&quot;: 0,
+        &quot;Local Hit Blocks&quot;: 0,
+        &quot;Local Read Blocks&quot;: 0,
+        &quot;Local Dirtied Blocks&quot;: 0,
+        &quot;Local Written Blocks&quot;: 0,
+        &quot;Temp Read Blocks&quot;: 0,
+        &quot;Temp Written Blocks&quot;: 0
+      }
+    ]
+  },
+  &quot;Planning&quot;: {
+    &quot;Shared Hit Blocks&quot;: 1,
+    &quot;Shared Read Blocks&quot;: 0,
+    &quot;Shared Dirtied Blocks&quot;: 0,
+    &quot;Shared Written Blocks&quot;: 0,
+    &quot;Local Hit Blocks&quot;: 0,
+    &quot;Local Read Blocks&quot;: 0,
+    &quot;Local Dirtied Blocks&quot;: 0,
+    &quot;Local Written Blocks&quot;: 0,
+    &quot;Temp Read Blocks&quot;: 0,
+    &quot;Temp Written Blocks&quot;: 0
+  },
+  &quot;Planning Time&quot;: 0.038,
+  &quot;Triggers&quot;: [],
+  &quot;Execution Time&quot;: 0.123
+}</pre></details></details>
+</article>
+<footer><p>ANN 探针优先使用 HNSW（enable_seqscan=off）。观测扫行为扫描节点返回与过滤丢弃的元组数，不含 HNSW 内部图节点访问，亦非物理读行数。共享读块为缓冲区 miss，仍可能命中操作系统缓存。执行时间为单次 EXPLAIN ANALYZE 观测，受缓存与主机负载影响。</p></footer>
+</main></body></html>

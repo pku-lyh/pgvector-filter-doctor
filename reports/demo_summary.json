@@ -1,0 +1,1677 @@
+{
+  "database": {
+    "postgres": "17.12",
+    "pgvector": "0.8.0",
+    "rows": 50000,
+    "nullable_rows": 20000,
+    "seed": 20261202,
+    "dimensions": 128,
+    "shared_buffers": "512MB",
+    "maintenance_work_mem": "512MB",
+    "work_mem": "64MB",
+    "max_parallel_workers_per_gather": "0"
+  },
+  "passed": 3,
+  "cases": [
+    {
+      "case": {
+        "id": "01",
+        "title": "候选集只有 4 条，索引无法补齐 Top-10",
+        "query_axis": 0,
+        "tenant": "tenant_rare",
+        "predicate": "tenant",
+        "k": 10,
+        "expected": "CANDIDATE_INSUFFICIENT",
+        "acceptance": {
+          "candidates": 4,
+          "user_min": 4,
+          "user_max": 4
+        }
+      },
+      "classification": "CANDIDATE_INSUFFICIENT",
+      "evidence": {
+        "candidates": 4,
+        "same_sql_recall": 1.0
+      },
+      "probes": {
+        "user_ann": {
+          "rows": [
+            {
+              "id": 1,
+              "distance": 0.009999990463256836,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 2,
+              "distance": 0.019999980926513672,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 3,
+              "distance": 0.029999913573258152,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 4,
+              "distance": 0.039999992847441934,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 4,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 239,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.154
+              },
+              {
+                "type": "Index Scan",
+                "index": "documents_embedding_hnsw",
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 4,
+                "rows_removed_filter": 36,
+                "shared_hit_blocks": 239,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.153
+              }
+            ],
+            "hnsw": true,
+            "scan_rows_observed": 40,
+            "execution_ms": 0.185,
+            "planning_ms": 0.083,
+            "shared_hit_blocks": 239,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 262.18,
+              "Total Cost": 36920.02,
+              "Plan Rows": 3,
+              "Plan Width": 18,
+              "Actual Startup Time": 0.13,
+              "Actual Total Time": 0.154,
+              "Actual Rows": 4,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 239,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Index Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Scan Direction": "Forward",
+                  "Index Name": "documents_embedding_hnsw",
+                  "Relation Name": "documents",
+                  "Alias": "documents",
+                  "Startup Cost": 262.18,
+                  "Total Cost": 36920.02,
+                  "Plan Rows": 3,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 0.13,
+                  "Actual Total Time": 0.153,
+                  "Actual Rows": 4,
+                  "Actual Loops": 1,
+                  "Order By": "(embedding <=> '[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector)",
+                  "Filter": "(tenant_id = 'tenant_rare'::text)",
+                  "Rows Removed by Filter": 36,
+                  "Shared Hit Blocks": 239,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 52,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.083,
+            "Triggers": [],
+            "Execution Time": 0.185
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'off';\nSET LOCAL enable_indexscan = 'on';\nSET LOCAL enable_indexonlyscan = 'on';\nSET LOCAL enable_bitmapscan = 'on';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_rare'\nORDER BY distance\nLIMIT 10;\nROLLBACK;"
+        },
+        "exact_original": {
+          "rows": [
+            {
+              "id": 1,
+              "distance": 0.009999990463256836,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 2,
+              "distance": 0.019999980926513672,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 3,
+              "distance": 0.029999913573258152,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 4,
+              "distance": 0.039999992847441934,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 4,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 4.763
+              },
+              {
+                "type": "Sort",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 4,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 4.762
+              },
+              {
+                "type": "Seq Scan",
+                "index": null,
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 4,
+                "rows_removed_filter": 49996,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 4.755
+              }
+            ],
+            "hnsw": false,
+            "scan_rows_observed": 50000,
+            "execution_ms": 4.769,
+            "planning_ms": 0.015,
+            "shared_hit_blocks": 3904,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 4529.04,
+              "Total Cost": 4529.05,
+              "Plan Rows": 3,
+              "Plan Width": 18,
+              "Actual Startup Time": 4.762,
+              "Actual Total Time": 4.763,
+              "Actual Rows": 4,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 3904,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Sort",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Startup Cost": 4529.04,
+                  "Total Cost": 4529.05,
+                  "Plan Rows": 3,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 4.762,
+                  "Actual Total Time": 4.762,
+                  "Actual Rows": 4,
+                  "Actual Loops": 1,
+                  "Sort Key": [
+                    "((embedding <=> '[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector))",
+                    "id"
+                  ],
+                  "Sort Method": "quicksort",
+                  "Sort Space Used": 25,
+                  "Sort Space Type": "Memory",
+                  "Shared Hit Blocks": 3904,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Relation Name": "documents",
+                      "Alias": "documents",
+                      "Startup Cost": 0.0,
+                      "Total Cost": 4529.02,
+                      "Plan Rows": 3,
+                      "Plan Width": 18,
+                      "Actual Startup Time": 2.009,
+                      "Actual Total Time": 4.755,
+                      "Actual Rows": 4,
+                      "Actual Loops": 1,
+                      "Filter": "(tenant_id = 'tenant_rare'::text)",
+                      "Rows Removed by Filter": 49996,
+                      "Shared Hit Blocks": 3904,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 6,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.015,
+            "Triggers": [],
+            "Execution Time": 4.769
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'on';\nSET LOCAL enable_indexscan = 'off';\nSET LOCAL enable_indexonlyscan = 'off';\nSET LOCAL enable_bitmapscan = 'off';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_rare'\nORDER BY distance, id\nLIMIT 10;\nROLLBACK;"
+        }
+      },
+      "failures": []
+    },
+    {
+      "case": {
+        "id": "02",
+        "title": "全局近邻挤占搜索预算，迭代扫描补齐 Top-10",
+        "query_axis": 1,
+        "tenant": "tenant_niche",
+        "predicate": "tenant",
+        "k": 10,
+        "probe": "iterative",
+        "expected": "ANN_BUDGET_EXHAUSTED",
+        "acceptance": {
+          "candidates": 500,
+          "user_min": 0,
+          "user_max": 2,
+          "fixed_rows": 10,
+          "iterative_recall": 1.0,
+          "hot_before_niche": 1200
+        }
+      },
+      "classification": "ANN_BUDGET_EXHAUSTED",
+      "evidence": {
+        "candidates": 500,
+        "hot_before_niche": 1200,
+        "same_sql_recall": 0.0,
+        "iterative_recall": 1.0
+      },
+      "probes": {
+        "user_ann": {
+          "rows": [],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 0,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 210,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.101
+              },
+              {
+                "type": "Index Scan",
+                "index": "documents_embedding_hnsw",
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 0,
+                "rows_removed_filter": 40,
+                "shared_hit_blocks": 210,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.101
+              }
+            ],
+            "hnsw": true,
+            "scan_rows_observed": 40,
+            "execution_ms": 0.106,
+            "planning_ms": 0.03,
+            "shared_hit_blocks": 210,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 262.18,
+              "Total Cost": 1104.93,
+              "Plan Rows": 10,
+              "Plan Width": 18,
+              "Actual Startup Time": 0.101,
+              "Actual Total Time": 0.101,
+              "Actual Rows": 0,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 210,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Index Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Scan Direction": "Forward",
+                  "Index Name": "documents_embedding_hnsw",
+                  "Relation Name": "documents",
+                  "Alias": "documents",
+                  "Startup Cost": 262.18,
+                  "Total Cost": 36922.18,
+                  "Plan Rows": 435,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 0.101,
+                  "Actual Total Time": 0.101,
+                  "Actual Rows": 0,
+                  "Actual Loops": 1,
+                  "Order By": "(embedding <=> '[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector)",
+                  "Filter": "(tenant_id = 'tenant_niche'::text)",
+                  "Rows Removed by Filter": 40,
+                  "Shared Hit Blocks": 210,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.03,
+            "Triggers": [],
+            "Execution Time": 0.106
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'off';\nSET LOCAL enable_indexscan = 'on';\nSET LOCAL enable_indexonlyscan = 'on';\nSET LOCAL enable_bitmapscan = 'on';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_niche'\nORDER BY distance\nLIMIT 10;\nROLLBACK;"
+        },
+        "exact_original": {
+          "rows": [
+            {
+              "id": 1205,
+              "distance": 0.20000003576278336,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1206,
+              "distance": 0.20048091413023772,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1207,
+              "distance": 0.20096189981471757,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1208,
+              "distance": 0.20144294491750192,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1209,
+              "distance": 0.20192384719848633,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1210,
+              "distance": 0.20240479707717896,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1211,
+              "distance": 0.20288572320001452,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1212,
+              "distance": 0.20336673269768712,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1213,
+              "distance": 0.20384765886352274,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1214,
+              "distance": 0.20432860877088221,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 3.562
+              },
+              {
+                "type": "Sort",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 3.561
+              },
+              {
+                "type": "Seq Scan",
+                "index": null,
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 500,
+                "rows_removed_filter": 49500,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 3.535
+              }
+            ],
+            "hnsw": false,
+            "scan_rows_observed": 50000,
+            "execution_ms": 3.566,
+            "planning_ms": 0.011,
+            "shared_hit_blocks": 3904,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 4540.58,
+              "Total Cost": 4540.6,
+              "Plan Rows": 10,
+              "Plan Width": 18,
+              "Actual Startup Time": 3.561,
+              "Actual Total Time": 3.562,
+              "Actual Rows": 10,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 3904,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Sort",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Startup Cost": 4540.58,
+                  "Total Cost": 4541.66,
+                  "Plan Rows": 435,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 3.561,
+                  "Actual Total Time": 3.561,
+                  "Actual Rows": 10,
+                  "Actual Loops": 1,
+                  "Sort Key": [
+                    "((embedding <=> '[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector))",
+                    "id"
+                  ],
+                  "Sort Method": "top-N heapsort",
+                  "Sort Space Used": 26,
+                  "Sort Space Type": "Memory",
+                  "Shared Hit Blocks": 3904,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Relation Name": "documents",
+                      "Alias": "documents",
+                      "Startup Cost": 0.0,
+                      "Total Cost": 4531.18,
+                      "Plan Rows": 435,
+                      "Plan Width": 18,
+                      "Actual Startup Time": 0.004,
+                      "Actual Total Time": 3.535,
+                      "Actual Rows": 500,
+                      "Actual Loops": 1,
+                      "Filter": "(tenant_id = 'tenant_niche'::text)",
+                      "Rows Removed by Filter": 49500,
+                      "Shared Hit Blocks": 3904,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.011,
+            "Triggers": [],
+            "Execution Time": 3.566
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'on';\nSET LOCAL enable_indexscan = 'off';\nSET LOCAL enable_indexonlyscan = 'off';\nSET LOCAL enable_bitmapscan = 'off';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_niche'\nORDER BY distance, id\nLIMIT 10;\nROLLBACK;"
+        },
+        "iterative": {
+          "rows": [
+            {
+              "id": 1205,
+              "distance": 0.20000003576278336,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1206,
+              "distance": 0.20048091413023772,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1207,
+              "distance": 0.20096189981471757,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1208,
+              "distance": 0.20144294491750192,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1209,
+              "distance": 0.20192384719848633,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1210,
+              "distance": 0.20240479707717896,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1211,
+              "distance": 0.20288572320001452,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1212,
+              "distance": 0.20336673269768712,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1213,
+              "distance": 0.20384765886352274,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1214,
+              "distance": 0.20432860877088221,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3773,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 1.838
+              },
+              {
+                "type": "Index Scan",
+                "index": "documents_embedding_hnsw",
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 1200,
+                "shared_hit_blocks": 3773,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 1.837
+              }
+            ],
+            "hnsw": true,
+            "scan_rows_observed": 1210,
+            "execution_ms": 1.847,
+            "planning_ms": 0.043,
+            "shared_hit_blocks": 3773,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 262.18,
+              "Total Cost": 1104.93,
+              "Plan Rows": 10,
+              "Plan Width": 18,
+              "Actual Startup Time": 1.831,
+              "Actual Total Time": 1.838,
+              "Actual Rows": 10,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 3773,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Index Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Scan Direction": "Forward",
+                  "Index Name": "documents_embedding_hnsw",
+                  "Relation Name": "documents",
+                  "Alias": "documents",
+                  "Startup Cost": 262.18,
+                  "Total Cost": 36922.18,
+                  "Plan Rows": 435,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 1.83,
+                  "Actual Total Time": 1.837,
+                  "Actual Rows": 10,
+                  "Actual Loops": 1,
+                  "Order By": "(embedding <=> '[0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector)",
+                  "Filter": "(tenant_id = 'tenant_niche'::text)",
+                  "Rows Removed by Filter": 1200,
+                  "Shared Hit Blocks": 3773,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.043,
+            "Triggers": [],
+            "Execution Time": 1.847
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'off';\nSET LOCAL enable_indexscan = 'on';\nSET LOCAL enable_indexonlyscan = 'on';\nSET LOCAL enable_bitmapscan = 'on';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'strict_order';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_niche'\nORDER BY distance\nLIMIT 10;\nROLLBACK;"
+        }
+      },
+      "failures": []
+    },
+    {
+      "case": {
+        "id": "03",
+        "title": "原 SQL 召回率 100%，仍漏掉 8 个业务近邻",
+        "query_axis": 2,
+        "tenant": "tenant_semantic",
+        "predicate": "not_archived_sql",
+        "repair_predicate": "not_archived_or_null",
+        "k": 10,
+        "expected": "FILTER_SEMANTICS_MISMATCH",
+        "acceptance": {
+          "user_min": 10,
+          "user_max": 10,
+          "same_sql_recall": 1.0,
+          "core_missed": 8,
+          "null_missing_status": 8
+        }
+      },
+      "classification": "FILTER_SEMANTICS_MISMATCH",
+      "evidence": {
+        "candidates": 32,
+        "policy_candidates": 40,
+        "same_sql_recall": 1.0,
+        "core_missed": 8,
+        "core_missed_ids": [
+          1705,
+          1706,
+          1707,
+          1708,
+          1709,
+          1710,
+          1711,
+          1712
+        ],
+        "null_missing_status": 8,
+        "user_policy_recall": 0.2,
+        "repaired_policy_recall": 0.8,
+        "user_top1_distance": 0.1899999976158142,
+        "policy_top1_distance": 0.009999960958956056,
+        "top1_distance_delta": 0.18000003665685815
+      },
+      "probes": {
+        "user_ann": {
+          "rows": [
+            {
+              "id": 1713,
+              "distance": 0.1899999976158142,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1714,
+              "distance": 0.1999999403953503,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1715,
+              "distance": 0.20999995499849156,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1716,
+              "distance": 0.2200000286102295,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1717,
+              "distance": 0.22999999612569766,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1718,
+              "distance": 0.24000000953674316,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1719,
+              "distance": 0.2500000447034796,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1720,
+              "distance": 0.26000003457069054,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1721,
+              "distance": 0.26999998092651367,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1722,
+              "distance": 0.2799999713897705,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 215,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.09
+              },
+              {
+                "type": "Index Scan",
+                "index": "documents_embedding_hnsw",
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 21,
+                "shared_hit_blocks": 215,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.09
+              }
+            ],
+            "hnsw": true,
+            "scan_rows_observed": 31,
+            "execution_ms": 0.094,
+            "planning_ms": 0.017,
+            "shared_hit_blocks": 215,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 262.18,
+              "Total Cost": 12087.33,
+              "Plan Rows": 10,
+              "Plan Width": 18,
+              "Actual Startup Time": 0.085,
+              "Actual Total Time": 0.09,
+              "Actual Rows": 10,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 215,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Index Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Scan Direction": "Forward",
+                  "Index Name": "documents_embedding_hnsw",
+                  "Relation Name": "documents",
+                  "Alias": "documents",
+                  "Startup Cost": 262.18,
+                  "Total Cost": 36920.16,
+                  "Plan Rows": 31,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 0.085,
+                  "Actual Total Time": 0.09,
+                  "Actual Rows": 10,
+                  "Actual Loops": 1,
+                  "Order By": "(embedding <=> '[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector)",
+                  "Filter": "((NOT is_archived) AND (tenant_id = 'tenant_semantic'::text))",
+                  "Rows Removed by Filter": 21,
+                  "Shared Hit Blocks": 215,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.017,
+            "Triggers": [],
+            "Execution Time": 0.094
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'off';\nSET LOCAL enable_indexscan = 'on';\nSET LOCAL enable_indexonlyscan = 'on';\nSET LOCAL enable_bitmapscan = 'on';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_semantic' AND is_archived != true\nORDER BY distance\nLIMIT 10;\nROLLBACK;"
+        },
+        "exact_original": {
+          "rows": [
+            {
+              "id": 1713,
+              "distance": 0.1899999976158142,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1714,
+              "distance": 0.1999999403953503,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1715,
+              "distance": 0.20999995499849156,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1716,
+              "distance": 0.2200000286102295,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1717,
+              "distance": 0.22999999612569766,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1718,
+              "distance": 0.24000000953674316,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1719,
+              "distance": 0.2500000447034796,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1720,
+              "distance": 0.26000003457069054,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1721,
+              "distance": 0.26999998092651367,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1722,
+              "distance": 0.2799999713897705,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 4.507
+              },
+              {
+                "type": "Sort",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 4.507
+              },
+              {
+                "type": "Seq Scan",
+                "index": null,
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 32,
+                "rows_removed_filter": 49968,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 4.501
+              }
+            ],
+            "hnsw": false,
+            "scan_rows_observed": 50000,
+            "execution_ms": 4.512,
+            "planning_ms": 0.013,
+            "shared_hit_blocks": 3904,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 4529.82,
+              "Total Cost": 4529.85,
+              "Plan Rows": 10,
+              "Plan Width": 18,
+              "Actual Startup Time": 4.506,
+              "Actual Total Time": 4.507,
+              "Actual Rows": 10,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 3904,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Sort",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Startup Cost": 4529.82,
+                  "Total Cost": 4529.9,
+                  "Plan Rows": 31,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 4.506,
+                  "Actual Total Time": 4.507,
+                  "Actual Rows": 10,
+                  "Actual Loops": 1,
+                  "Sort Key": [
+                    "((embedding <=> '[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector))",
+                    "id"
+                  ],
+                  "Sort Method": "top-N heapsort",
+                  "Sort Space Used": 26,
+                  "Sort Space Type": "Memory",
+                  "Shared Hit Blocks": 3904,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Relation Name": "documents",
+                      "Alias": "documents",
+                      "Startup Cost": 0.0,
+                      "Total Cost": 4529.15,
+                      "Plan Rows": 31,
+                      "Plan Width": 18,
+                      "Actual Startup Time": 0.32,
+                      "Actual Total Time": 4.501,
+                      "Actual Rows": 32,
+                      "Actual Loops": 1,
+                      "Filter": "((NOT is_archived) AND (tenant_id = 'tenant_semantic'::text))",
+                      "Rows Removed by Filter": 49968,
+                      "Shared Hit Blocks": 3904,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.013,
+            "Triggers": [],
+            "Execution Time": 4.512
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'on';\nSET LOCAL enable_indexscan = 'off';\nSET LOCAL enable_indexonlyscan = 'off';\nSET LOCAL enable_bitmapscan = 'off';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_semantic' AND is_archived != true\nORDER BY distance, id\nLIMIT 10;\nROLLBACK;"
+        },
+        "exact_policy": {
+          "rows": [
+            {
+              "id": 1705,
+              "distance": 0.009999960958956056,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1706,
+              "distance": 0.010714263043232197,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1707,
+              "distance": 0.011428535665780726,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1708,
+              "distance": 0.012142807607137929,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1709,
+              "distance": 0.01285710969141407,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1710,
+              "distance": 0.013571411775690212,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1711,
+              "distance": 0.014285743236541748,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1712,
+              "distance": 0.014999985694885254,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1713,
+              "distance": 0.1899999976158142,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1714,
+              "distance": 0.1999999403953503,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 5.052
+              },
+              {
+                "type": "Sort",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 5.051
+              },
+              {
+                "type": "Seq Scan",
+                "index": null,
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 40,
+                "rows_removed_filter": 49960,
+                "shared_hit_blocks": 3904,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 5.042
+              }
+            ],
+            "hnsw": false,
+            "scan_rows_observed": 50000,
+            "execution_ms": 5.058,
+            "planning_ms": 0.036,
+            "shared_hit_blocks": 3904,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 4654.82,
+              "Total Cost": 4654.85,
+              "Plan Rows": 10,
+              "Plan Width": 18,
+              "Actual Startup Time": 5.051,
+              "Actual Total Time": 5.052,
+              "Actual Rows": 10,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 3904,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Sort",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Startup Cost": 4654.82,
+                  "Total Cost": 4654.9,
+                  "Plan Rows": 31,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 5.05,
+                  "Actual Total Time": 5.051,
+                  "Actual Rows": 10,
+                  "Actual Loops": 1,
+                  "Sort Key": [
+                    "((embedding <=> '[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector))",
+                    "id"
+                  ],
+                  "Sort Method": "top-N heapsort",
+                  "Sort Space Used": 26,
+                  "Sort Space Type": "Memory",
+                  "Shared Hit Blocks": 3904,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0,
+                  "Plans": [
+                    {
+                      "Node Type": "Seq Scan",
+                      "Parent Relationship": "Outer",
+                      "Parallel Aware": false,
+                      "Async Capable": false,
+                      "Relation Name": "documents",
+                      "Alias": "documents",
+                      "Startup Cost": 0.0,
+                      "Total Cost": 4654.15,
+                      "Plan Rows": 31,
+                      "Plan Width": 18,
+                      "Actual Startup Time": 0.374,
+                      "Actual Total Time": 5.042,
+                      "Actual Rows": 40,
+                      "Actual Loops": 1,
+                      "Filter": "((is_archived IS DISTINCT FROM true) AND (tenant_id = 'tenant_semantic'::text))",
+                      "Rows Removed by Filter": 49960,
+                      "Shared Hit Blocks": 3904,
+                      "Shared Read Blocks": 0,
+                      "Shared Dirtied Blocks": 0,
+                      "Shared Written Blocks": 0,
+                      "Local Hit Blocks": 0,
+                      "Local Read Blocks": 0,
+                      "Local Dirtied Blocks": 0,
+                      "Local Written Blocks": 0,
+                      "Temp Read Blocks": 0,
+                      "Temp Written Blocks": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.036,
+            "Triggers": [],
+            "Execution Time": 5.058
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'on';\nSET LOCAL enable_indexscan = 'off';\nSET LOCAL enable_indexonlyscan = 'off';\nSET LOCAL enable_bitmapscan = 'off';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_semantic' AND is_archived IS DISTINCT FROM true\nORDER BY distance, id\nLIMIT 10;\nROLLBACK;"
+        },
+        "policy_ann": {
+          "rows": [
+            {
+              "id": 1705,
+              "distance": 0.009999960958956056,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1707,
+              "distance": 0.011428535665780726,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1708,
+              "distance": 0.012142807607137929,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1709,
+              "distance": 0.01285710969141407,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1711,
+              "distance": 0.014285743236541748,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1712,
+              "distance": 0.014999985694885254,
+              "is_archived": null,
+              "has_status": false
+            },
+            {
+              "id": 1713,
+              "distance": 0.1899999976158142,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1714,
+              "distance": 0.1999999403953503,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1715,
+              "distance": 0.20999995499849156,
+              "is_archived": false,
+              "has_status": true
+            },
+            {
+              "id": 1716,
+              "distance": 0.2200000286102295,
+              "is_archived": false,
+              "has_status": true
+            }
+          ],
+          "metrics": {
+            "nodes": [
+              {
+                "type": "Limit",
+                "index": null,
+                "relation": null,
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 0,
+                "shared_hit_blocks": 209,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.117
+              },
+              {
+                "type": "Index Scan",
+                "index": "documents_embedding_hnsw",
+                "relation": "documents",
+                "loops": 1,
+                "rows_out": 10,
+                "rows_removed_filter": 15,
+                "shared_hit_blocks": 209,
+                "shared_read_blocks": 0,
+                "total_ms_per_loop": 0.116
+              }
+            ],
+            "hnsw": true,
+            "scan_rows_observed": 25,
+            "execution_ms": 0.123,
+            "planning_ms": 0.038,
+            "shared_hit_blocks": 209,
+            "shared_read_blocks": 0
+          },
+          "explain": {
+            "Plan": {
+              "Node Type": "Limit",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 262.18,
+              "Total Cost": 12127.65,
+              "Plan Rows": 10,
+              "Plan Width": 18,
+              "Actual Startup Time": 0.108,
+              "Actual Total Time": 0.117,
+              "Actual Rows": 10,
+              "Actual Loops": 1,
+              "Shared Hit Blocks": 209,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0,
+              "Plans": [
+                {
+                  "Node Type": "Index Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": false,
+                  "Async Capable": false,
+                  "Scan Direction": "Forward",
+                  "Index Name": "documents_embedding_hnsw",
+                  "Relation Name": "documents",
+                  "Alias": "documents",
+                  "Startup Cost": 262.18,
+                  "Total Cost": 37045.16,
+                  "Plan Rows": 31,
+                  "Plan Width": 18,
+                  "Actual Startup Time": 0.108,
+                  "Actual Total Time": 0.116,
+                  "Actual Rows": 10,
+                  "Actual Loops": 1,
+                  "Order By": "(embedding <=> '[0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]'::vector)",
+                  "Filter": "((is_archived IS DISTINCT FROM true) AND (tenant_id = 'tenant_semantic'::text))",
+                  "Rows Removed by Filter": 15,
+                  "Shared Hit Blocks": 209,
+                  "Shared Read Blocks": 0,
+                  "Shared Dirtied Blocks": 0,
+                  "Shared Written Blocks": 0,
+                  "Local Hit Blocks": 0,
+                  "Local Read Blocks": 0,
+                  "Local Dirtied Blocks": 0,
+                  "Local Written Blocks": 0,
+                  "Temp Read Blocks": 0,
+                  "Temp Written Blocks": 0
+                }
+              ]
+            },
+            "Planning": {
+              "Shared Hit Blocks": 1,
+              "Shared Read Blocks": 0,
+              "Shared Dirtied Blocks": 0,
+              "Shared Written Blocks": 0,
+              "Local Hit Blocks": 0,
+              "Local Read Blocks": 0,
+              "Local Dirtied Blocks": 0,
+              "Local Written Blocks": 0,
+              "Temp Read Blocks": 0,
+              "Temp Written Blocks": 0
+            },
+            "Planning Time": 0.038,
+            "Triggers": [],
+            "Execution Time": 0.123
+          },
+          "replay_sql": "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSET LOCAL enable_seqscan = 'off';\nSET LOCAL enable_indexscan = 'on';\nSET LOCAL enable_indexonlyscan = 'on';\nSET LOCAL enable_bitmapscan = 'on';\nSET LOCAL max_parallel_workers_per_gather = '0';\nSET LOCAL hnsw.ef_search = '40';\nSET LOCAL hnsw.iterative_scan = 'off';\nSET LOCAL hnsw.max_scan_tuples = '20000';\nEXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) SELECT id, embedding <=> '[0.0,0.0,1.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]'::vector AS distance, is_archived, meta ? 'status' AS has_status\nFROM documents\nWHERE tenant_id = 'tenant_semantic' AND is_archived IS DISTINCT FROM true\nORDER BY distance\nLIMIT 10;\nROLLBACK;"
+        }
+      },
+      "failures": []
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "03",
+  "title": "原 SQL 召回率 100%，仍漏掉 8 个业务近邻",
+  "query_axis": 2,
+  "tenant": "tenant_semantic",
+  "predicate": "not_archived_sql",
+  "repair_predicate": "not_archived_or_null",
+  "k": 10,
+  "expected": "FILTER_SEMANTICS_MISMATCH",
+  "acceptance": {"user_min": 10, "user_max": 10, "same_sql_recall": 1.0, "core_missed": 8, "null_missing_status": 8}
+}

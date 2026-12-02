@@ -1,0 +1,26 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pgvector-filter-doctor"
+version = "0.1.0"
+description = "Diagnose filtered vector retrieval with reproducible pgvector counterexamples"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["psycopg[binary]>=3.2,<4", "numpy>=2,<3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+pgv-doctor = "pgv_doctor.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/pgv_doctor"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"cases" = "pgv_doctor/data/cases"
+"sql" = "pgv_doctor/data/sql"

@@ -1,0 +1,24 @@
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.0-pg17
+    environment:
+      POSTGRES_USER: pgv_doctor
+      POSTGRES_PASSWORD: demo-local-only
+      POSTGRES_DB: pgv_doctor
+    ports:
+      - "127.0.0.1:55432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "pgv_doctor", "-d", "pgv_doctor"]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    command:
+      - postgres
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - work_mem=64MB
+      - -c
+      - max_parallel_workers_per_gather=0

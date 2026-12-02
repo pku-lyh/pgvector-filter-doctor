@@ -1,0 +1,11 @@
+{
+  "id": "02",
+  "title": "全局近邻挤占搜索预算，迭代扫描补齐 Top-10",
+  "query_axis": 1,
+  "tenant": "tenant_niche",
+  "predicate": "tenant",
+  "k": 10,
+  "probe": "iterative",
+  "expected": "ANN_BUDGET_EXHAUSTED",
+  "acceptance": {"candidates": 500, "user_min": 0, "user_max": 2, "fixed_rows": 10, "iterative_recall": 1.0, "hot_before_niche": 1200}
+}

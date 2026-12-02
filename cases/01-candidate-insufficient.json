@@ -1,0 +1,10 @@
+{
+  "id": "01",
+  "title": "候选集只有 4 条，索引无法补齐 Top-10",
+  "query_axis": 0,
+  "tenant": "tenant_rare",
+  "predicate": "tenant",
+  "k": 10,
+  "expected": "CANDIDATE_INSUFFICIENT",
+  "acceptance": {"candidates": 4, "user_min": 4, "user_max": 4}
+}
